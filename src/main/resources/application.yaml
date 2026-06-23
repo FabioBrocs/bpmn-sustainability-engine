@@ -1,0 +1,22 @@
+server:
+  port: 8080
+
+camunda:
+  bpm:
+    admin-user:
+      id: admin
+      password: admin
+      firstName: System
+      lastName: Admin
+    filter:
+      create: All tasks
+    # Abilita il deployment automatico dei file .bpmn presenti in "resources"
+    auto-deployment-enabled: true
+
+spring:
+  datasource:
+    # URL del database in memoria H2
+    url: jdbc:h2:mem:camunda-hvac;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: sa
+    driverClassName: org.h2.Driver

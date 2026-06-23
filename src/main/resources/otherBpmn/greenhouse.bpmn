@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:sust="http://sustainability" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.46.1">
+  <bpmn:process id="SmartGreenhouseControl" name="Smart Greenhouse Auto-Correction" isExecutable="true" camunda:historyTimeToLive="2">
+
+    <bpmn:startEvent id="StartTimer" name="Check Every 10s">
+      <bpmn:timerEventDefinition id="TimerEventDefinition_1">
+        <bpmn:timeCycle xsi:type="bpmn:tFormalExpression">R/PT10S</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartTimer" targetRef="ReadGreenhouseSensors" />
+
+    <bpmn:serviceTask id="ReadGreenhouseSensors" name="Read Greenhouse Environment" camunda:delegateExpression="${sustainabilitySensorReader}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="targetRoom">Greenhouse_Zone_1</camunda:inputParameter>
+        </camunda:inputOutput>
+        <sust:sustainabilityData>
+
+          <sust:indicator name="temperature" type="raw" valueCategory="resource_conservation" dimensions="Environmental, Technical">
+            <sust:measurement unit="°C" dataSource="temp_gh" />
+          </sust:indicator>
+
+          <sust:indicator name="humidity" type="raw" valueCategory="resource_conservation" dimensions="Environmental">
+            <sust:measurement unit="%" dataSource="hum_gh" />
+          </sust:indicator>
+
+          <sust:indicator name="light_level" type="raw" valueCategory="resource_conservation" dimensions="Environmental, Economic">
+            <sust:measurement unit="lux" dataSource="light_gh" />
+          </sust:indicator>
+
+          <sust:indicator name="temperature_comfort" type="calculated" valueCategory="improving_comfort" dimensions="Environmental, Technical" formulaId="comfort_index" formula="T &lt; 20 ? 1 : (T &gt; 25 ? 3 : 2)">
+            <sust:measurement dataSource="temp_gh" variable="T" />
+          </sust:indicator>
+
+        </sust:sustainabilityData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="ReadGreenhouseSensors" targetRef="Actuator_Irrigation" />
+
+    <bpmn:serviceTask id="Actuator_Irrigation" name="Regulate Irrigation" camunda:delegateExpression="${sustainabilityActuator}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="deviceId">WaterPump_1</camunda:inputParameter>
+          <camunda:inputParameter name="temperatureVariableName">hum_gh</camunda:inputParameter>
+          <camunda:inputParameter name="optimalTempMin">60.0</camunda:inputParameter>
+          <camunda:inputParameter name="optimalTempMax">80.0</camunda:inputParameter>
+          <camunda:inputParameter name="stateVariableName">pump_status</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Actuator_Irrigation" targetRef="Actuator_Lights" />
+
+    <bpmn:serviceTask id="Actuator_Lights" name="Regulate Shading / Lights" camunda:delegateExpression="${sustainabilityActuator}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="deviceId">GrowLights_1</camunda:inputParameter>
+          <camunda:inputParameter name="temperatureVariableName">light_gh</camunda:inputParameter>
+          <camunda:inputParameter name="optimalTempMin">400.0</camunda:inputParameter>
+          <camunda:inputParameter name="optimalTempMax">800.0</camunda:inputParameter>
+          <camunda:inputParameter name="stateVariableName">lights_status</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Actuator_Lights" targetRef="EndEvent" />
+
+    <bpmn:endEvent id="EndEvent" name="Cycle Complete">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="SmartGreenhouseControl">
+      <bpmndi:BPMNShape id="StartTimer_di" bpmnElement="StartTimer">
+        <dc:Bounds x="150" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReadGreenhouseSensors_di" bpmnElement="ReadGreenhouseSensors">
+        <dc:Bounds x="250" y="78" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Actuator_Irrigation_di" bpmnElement="Actuator_Irrigation">
+        <dc:Bounds x="420" y="78" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Actuator_Lights_di" bpmnElement="Actuator_Lights">
+        <dc:Bounds x="590" y="78" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_di" bpmnElement="EndEvent">
+        <dc:Bounds x="760" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="186" y="118" />
+        <di:waypoint x="250" y="118" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="350" y="118" />
+        <di:waypoint x="420" y="118" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="520" y="118" />
+        <di:waypoint x="590" y="118" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="690" y="118" />
+        <di:waypoint x="760" y="118" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:sust="http://sustainability" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.46.1">
+  <bpmn:process id="UniversityHVACControl" name="HVAC Auto-Correction System" isExecutable="true" camunda:historyTimeToLive="2">
+    <bpmn:startEvent id="StartTimer" name="Periodic Check (30s)">
+      <bpmn:timerEventDefinition id="TimerEventDefinition_1">
+        <bpmn:timeCycle xsi:type="bpmn:tFormalExpression">R/PT10S</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_Start_Split" sourceRef="StartTimer" targetRef="SplitRooms" />
+    <bpmn:parallelGateway id="SplitRooms" name="Check Rooms" />
+    <bpmn:sequenceFlow id="Flow_Split_CheckA" sourceRef="SplitRooms" targetRef="CheckScheduleA" />
+    <bpmn:sequenceFlow id="Flow_Split_CheckB" sourceRef="SplitRooms" targetRef="CheckScheduleB" />
+    <bpmn:serviceTask id="CheckScheduleA" name="Check Schedule Room A" camunda:delegateExpression="${scheduleChecker}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="roomId">Room_A</camunda:inputParameter>
+          <camunda:inputParameter name="resultVariableName">roomABooked</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Split_CheckA</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckA_GatewayA</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_CheckA_GatewayA" sourceRef="CheckScheduleA" targetRef="GatewayA" />
+    <bpmn:exclusiveGateway id="GatewayA" name="Booked in &#60; 10 mins?">
+      <bpmn:incoming>Flow_CheckA_GatewayA</bpmn:incoming>
+      <bpmn:outgoing>Flow_GatewayA_Off</bpmn:outgoing>
+      <bpmn:outgoing>Flow_GatewayA_On</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_GatewayA_Off" name="No" sourceRef="GatewayA" targetRef="TurnOffA">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!roomABooked}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="TurnOffA" name="Turn OFF AC Room A" camunda:delegateExpression="${sustainabilityActuator}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="deviceId">HVAC_A</camunda:inputParameter>
+          <camunda:inputParameter name="action">OFF</camunda:inputParameter>
+          <camunda:inputParameter name="stateVariableName">acStateA</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_GatewayA_Off</bpmn:incoming>
+      <bpmn:outgoing>Flow_OffA_JoinA</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_GatewayA_On" name="Yes" sourceRef="GatewayA" targetRef="ReadSensorsA">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${roomABooked}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="ReadSensorsA" name="Read Sensors Room A" camunda:delegateExpression="${sustainabilitySensorReader}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="targetRoom">Room_A</camunda:inputParameter>
+        </camunda:inputOutput>
+        <sust:sustainabilityData>
+          <sust:indicators name="temperature" type="raw" valueCategory="improving_comfort" dimensions="Individual, Social">
+            <sust:measurements unit="°C" dataSource="temp_A" />
+          </sust:indicators>
+          <sust:indicators name="humidity" type="raw" valueCategory="improving_comfort" dimensions="Individual, Social">
+            <sust:measurements unit="%" dataSource="hum_A" />
+          </sust:indicators>
+          <sust:indicators name="thermal_sensation" type="calculated" valueCategory="improving_comfort" dimensions="Individual, Social" formulaId="hot_climate" formula="-8.784694 + 1.61139411 * T + 2.33854883 * H - 0.14611605 * T * H - 0.012308094 * (T^2) - 0.016424827 * (H^2) + 0.002211732 * (T^2) * H + 0.00072546 * T * (H^2) - 0.000003582 * (T^2) * (H^2)">
+            <sust:measurements dataSource="temp_A" variable="T" />
+            <sust:measurements dataSource="hum_A" variable="H" />
+          </sust:indicators>
+        </sust:sustainabilityData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_GatewayA_On</bpmn:incoming>
+      <bpmn:outgoing>Flow_ReadA_AdjustA</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_ReadA_AdjustA" sourceRef="ReadSensorsA" targetRef="AdjustACA" />
+    <bpmn:serviceTask id="AdjustACA" name="Adjust AC Room A" camunda:delegateExpression="${sustainabilityActuator}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="deviceId">HVAC_A</camunda:inputParameter>
+          <camunda:inputParameter name="temperatureVariableName">temp_A</camunda:inputParameter>
+          <camunda:inputParameter name="optimalTempMin">22.0</camunda:inputParameter>
+          <camunda:inputParameter name="optimalTempMax">26.0</camunda:inputParameter>
+          <camunda:inputParameter name="stateVariableName">acModeA</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ReadA_AdjustA</bpmn:incoming>
+      <bpmn:outgoing>Flow_AdjustA_JoinA</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="JoinA">
+      <bpmn:incoming>Flow_OffA_JoinA</bpmn:incoming>
+      <bpmn:incoming>Flow_AdjustA_JoinA</bpmn:incoming>
+      <bpmn:outgoing>Flow_JoinA_JoinAll</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_OffA_JoinA" sourceRef="TurnOffA" targetRef="JoinA" />
+    <bpmn:sequenceFlow id="Flow_AdjustA_JoinA" sourceRef="AdjustACA" targetRef="JoinA" />
+    <bpmn:serviceTask id="CheckScheduleB" name="Check Schedule Room B" camunda:delegateExpression="${scheduleChecker}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="roomId">Room_B</camunda:inputParameter>
+          <camunda:inputParameter name="resultVariableName">roomBBooked</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Split_CheckB</bpmn:incoming>
+      <bpmn:outgoing>Flow_CheckB_GatewayB</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_CheckB_GatewayB" sourceRef="CheckScheduleB" targetRef="GatewayB" />
+    <bpmn:exclusiveGateway id="GatewayB" name="Booked in &#60; 10 mins?">
+      <bpmn:incoming>Flow_CheckB_GatewayB</bpmn:incoming>
+      <bpmn:outgoing>Flow_GatewayB_Off</bpmn:outgoing>
+      <bpmn:outgoing>Flow_GatewayB_On</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_GatewayB_Off" name="No" sourceRef="GatewayB" targetRef="TurnOffB">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!roomBBooked}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="TurnOffB" name="Turn OFF AC Room B" camunda:delegateExpression="${sustainabilityActuator}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="deviceId">HVAC_B</camunda:inputParameter>
+          <camunda:inputParameter name="action">OFF</camunda:inputParameter>
+          <camunda:inputParameter name="stateVariableName">acStateB</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_GatewayB_Off</bpmn:incoming>
+      <bpmn:outgoing>Flow_OffB_JoinB</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_GatewayB_On" name="Yes" sourceRef="GatewayB" targetRef="ReadSensorsB">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${roomBBooked}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="ReadSensorsB" name="Read Sensors Room B" camunda:delegateExpression="${sustainabilitySensorReader}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="targetRoom">Room_B</camunda:inputParameter>
+        </camunda:inputOutput>
+        <sust:sustainabilityData>
+          <sust:indicators name="temperature" type="raw" valueCategory="improving_comfort" dimensions="Individual, Social">
+            <sust:measurements unit="°C" dataSource="temp_B" />
+          </sust:indicators>
+          <sust:indicators name="humidity" type="raw" valueCategory="improving_comfort" dimensions="Individual, Social">
+            <sust:measurements unit="%" dataSource="hum_B" />
+          </sust:indicators>
+          <sust:indicators name="thermal_sensation" type="calculated" valueCategory="improving_comfort" dimensions="Individual, Social" formulaId="hot_climate" formula="-8.784694 + 1.61139411 * T + 2.33854883 * H - 0.14611605 * T * H - 0.012308094 * (T^2) - 0.016424827 * (H^2) + 0.002211732 * (T^2) * H + 0.00072546 * T * (H^2) - 0.000003582 * (T^2) * (H^2)">
+            <sust:measurements dataSource="temp_B" variable="T" />
+            <sust:measurements dataSource="hum_B" variable="H" />
+          </sust:indicators>
+        </sust:sustainabilityData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_GatewayB_On</bpmn:incoming>
+      <bpmn:outgoing>Flow_ReadB_AdjustB</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_ReadB_AdjustB" sourceRef="ReadSensorsB" targetRef="AdjustACB" />
+    <bpmn:serviceTask id="AdjustACB" name="Adjust AC Room B" camunda:delegateExpression="${sustainabilityActuator}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="deviceId">HVAC_B</camunda:inputParameter>
+          <camunda:inputParameter name="temperatureVariableName">temp_B</camunda:inputParameter>
+          <camunda:inputParameter name="optimalTempMin">0.0</camunda:inputParameter>
+          <camunda:inputParameter name="optimalTempMax">1.0</camunda:inputParameter>
+          <camunda:inputParameter name="stateVariableName">acModeB</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ReadB_AdjustB</bpmn:incoming>
+      <bpmn:outgoing>Flow_AdjustB_JoinB</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="JoinB">
+      <bpmn:incoming>Flow_OffB_JoinB</bpmn:incoming>
+      <bpmn:incoming>Flow_AdjustB_JoinB</bpmn:incoming>
+      <bpmn:outgoing>Flow_JoinB_JoinAll</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_OffB_JoinB" sourceRef="TurnOffB" targetRef="JoinB" />
+    <bpmn:sequenceFlow id="Flow_AdjustB_JoinB" sourceRef="AdjustACB" targetRef="JoinB" />
+    <bpmn:parallelGateway id="JoinAll" name="Sync Rooms" />
+    <bpmn:sequenceFlow id="Flow_JoinA_JoinAll" sourceRef="JoinA" targetRef="JoinAll" />
+    <bpmn:sequenceFlow id="Flow_JoinB_JoinAll" sourceRef="JoinB" targetRef="JoinAll" />
+    <bpmn:sequenceFlow id="Flow_JoinAll_End" sourceRef="JoinAll" targetRef="EndCycle" />
+    <bpmn:endEvent id="EndCycle" name="Log Energy Cycle">
+      <bpmn:incoming>Flow_JoinAll_End</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="UniversityHVACControl">
+      <bpmndi:BPMNShape id="StartTimer_di" bpmnElement="StartTimer">
+        <dc:Bounds x="152" y="282" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SplitRooms_di" bpmnElement="SplitRooms">
+        <dc:Bounds x="255" y="275" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckScheduleA_di" bpmnElement="CheckScheduleA">
+        <dc:Bounds x="360" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GatewayA_di" bpmnElement="GatewayA" isMarkerVisible="true">
+        <dc:Bounds x="515" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TurnOffA_di" bpmnElement="TurnOffA">
+        <dc:Bounds x="630" y="40" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReadSensorsA_di" bpmnElement="ReadSensorsA">
+        <dc:Bounds x="630" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AdjustACA_di" bpmnElement="AdjustACA">
+        <dc:Bounds x="780" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JoinA_di" bpmnElement="JoinA" isMarkerVisible="true">
+        <dc:Bounds x="930" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckScheduleB_di" bpmnElement="CheckScheduleB">
+        <dc:Bounds x="360" y="420" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GatewayB_di" bpmnElement="GatewayB" isMarkerVisible="true">
+        <dc:Bounds x="515" y="435" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TurnOffB_di" bpmnElement="TurnOffB">
+        <dc:Bounds x="630" y="340" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReadSensorsB_di" bpmnElement="ReadSensorsB">
+        <dc:Bounds x="630" y="480" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AdjustACB_di" bpmnElement="AdjustACB">
+        <dc:Bounds x="780" y="480" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JoinB_di" bpmnElement="JoinB" isMarkerVisible="true">
+        <dc:Bounds x="930" y="435" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JoinAll_di" bpmnElement="JoinAll">
+        <dc:Bounds x="1050" y="275" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndCycle_di" bpmnElement="EndCycle">
+        <dc:Bounds x="1150" y="282" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_Split_di" bpmnElement="Flow_Start_Split">
+        <di:waypoint x="188" y="300" />
+        <di:waypoint x="255" y="300" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Split_CheckA_di" bpmnElement="Flow_Split_CheckA">
+        <di:waypoint x="280" y="275" />
+        <di:waypoint x="280" y="140" />
+        <di:waypoint x="360" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Split_CheckB_di" bpmnElement="Flow_Split_CheckB">
+        <di:waypoint x="280" y="325" />
+        <di:waypoint x="280" y="460" />
+        <di:waypoint x="360" y="460" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_CheckA_GatewayA_di" bpmnElement="Flow_CheckA_GatewayA">
+        <di:waypoint x="460" y="140" />
+        <di:waypoint x="515" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_GatewayA_Off_di" bpmnElement="Flow_GatewayA_Off">
+        <di:waypoint x="540" y="115" />
+        <di:waypoint x="540" y="80" />
+        <di:waypoint x="630" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_GatewayA_On_di" bpmnElement="Flow_GatewayA_On">
+        <di:waypoint x="540" y="165" />
+        <di:waypoint x="540" y="200" />
+        <di:waypoint x="630" y="200" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="547" y="203" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReadA_AdjustA_di" bpmnElement="Flow_ReadA_AdjustA">
+        <di:waypoint x="730" y="200" />
+        <di:waypoint x="780" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_OffA_JoinA_di" bpmnElement="Flow_OffA_JoinA">
+        <di:waypoint x="730" y="80" />
+        <di:waypoint x="955" y="80" />
+        <di:waypoint x="955" y="115" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AdjustA_JoinA_di" bpmnElement="Flow_AdjustA_JoinA">
+        <di:waypoint x="880" y="200" />
+        <di:waypoint x="955" y="200" />
+        <di:waypoint x="955" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_CheckB_GatewayB_di" bpmnElement="Flow_CheckB_GatewayB">
+        <di:waypoint x="460" y="460" />
+        <di:waypoint x="515" y="460" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_GatewayB_Off_di" bpmnElement="Flow_GatewayB_Off">
+        <di:waypoint x="540" y="435" />
+        <di:waypoint x="540" y="380" />
+        <di:waypoint x="630" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_GatewayB_On_di" bpmnElement="Flow_GatewayB_On">
+        <di:waypoint x="540" y="485" />
+        <di:waypoint x="540" y="520" />
+        <di:waypoint x="630" y="520" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="547" y="523" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReadB_AdjustB_di" bpmnElement="Flow_ReadB_AdjustB">
+        <di:waypoint x="730" y="520" />
+        <di:waypoint x="780" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_OffB_JoinB_di" bpmnElement="Flow_OffB_JoinB">
+        <di:waypoint x="730" y="380" />
+        <di:waypoint x="955" y="380" />
+        <di:waypoint x="955" y="435" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AdjustB_JoinB_di" bpmnElement="Flow_AdjustB_JoinB">
+        <di:waypoint x="880" y="520" />
+        <di:waypoint x="955" y="520" />
+        <di:waypoint x="955" y="485" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_JoinA_JoinAll_di" bpmnElement="Flow_JoinA_JoinAll">
+        <di:waypoint x="980" y="140" />
+        <di:waypoint x="1075" y="140" />
+        <di:waypoint x="1075" y="275" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_JoinB_JoinAll_di" bpmnElement="Flow_JoinB_JoinAll">
+        <di:waypoint x="980" y="460" />
+        <di:waypoint x="1075" y="460" />
+        <di:waypoint x="1075" y="325" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_JoinAll_End_di" bpmnElement="Flow_JoinAll_End">
+        <di:waypoint x="1100" y="300" />
+        <di:waypoint x="1150" y="300" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
