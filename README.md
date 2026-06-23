@@ -1,4 +1,4 @@
-# ⚙️ Spring Boot Sustainability Engine
+#  Spring Boot Sustainability Engine
 
 [![Java: 17+](https://img.shields.io/badge/Java-17%2B-ED8B00?style=flat&logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.x-6DB33F?style=flat&logo=spring&logoColor=white)](https://spring.io/projects/spring-boot)
@@ -9,11 +9,11 @@ A powerful Spring Boot backend designed to execute BPMN models, evaluate complex
 This application is **Part 2 of a 3-Tier Architecture**:
 1.  **[Sustainability Extension](https://github.com/FabioBrocs/bpmn-sustainability-extension):** The Camunda Modeler UI plugin.
 2.  **Sustainability Engine (This Repo):** The Java backend executing the metrics.
-3.  **[Sustainability Analytics Dashboard](Inserisci-Link-Qui):** The React frontend.
+3.  **[Sustainability Analytics Dashboard](https://github.com/FabioBrocs/bpmn-sustainability-dashboard):** The React frontend.
 
 ---
 
-## ✨ Features
+## Features
 
 -   **BPMN XML Parsing:** Reads custom `<sust:sustainabilityData>` tags directly from the BPMN definitions during process execution.
 -   **Dynamic SpEL Evaluation:** Evaluates string-based formulas (e.g., *Thermal Sensation Index*) mapping process variables to formula contexts in real-time.
@@ -23,7 +23,7 @@ This application is **Part 2 of a 3-Tier Architecture**:
 
 ---
 
-## 🚀 Setup & Configuration
+## Setup & Configuration
 
 ### Prerequisites
 - JDK 17 or higher
@@ -53,7 +53,7 @@ spring.datasource.password=
 
 ---
 
-## 🛠️ Usage (Java Delegates)
+##  Usage (Java Delegates)
 
 To bind a BPMN Service Task to the engine, configure the `Implementation` type to `Delegate Expression` and use one of the following beans:
 
@@ -63,7 +63,7 @@ To bind a BPMN Service Task to the engine, configure the `Implementation` type t
 
 ---
 
-## 🔌 API Endpoints
+## API Endpoints
 
 The engine provides a `DashboardController` for external React applications:
 
@@ -74,5 +74,5 @@ The engine provides a `DashboardController` for external React applications:
 
 ---
 
-## 📄 License
+## License
 MIT License
